@@ -133,7 +133,7 @@ func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, op *spec.Op) kit.R
 	var err error
 	started := time.Now()
 	if inContainer {
-		stdout, stderr, exitCode, err = cc.Exec().RunCapture(ctx, wrapContainerCommand(cmd))
+		stdout, stderr, exitCode, err = cc.Exec().RunCapture(ctx, wrapContainerCommand(asRunAs(cmd, op.RunAs)))
 	} else {
 		if cc.Mode() == kit.ModeBox {
 			return kit.Skip("host-side command not meaningful under charly check box")
@@ -248,6 +248,26 @@ func envExports(env map[string]string) string {
 		fmt.Fprintf(&b, "export %s=%s\n", k, shellquote.ShellQuote(env[k]))
 	}
 	return b.String()
+}
+
+// asRunAs runs an in-venue command as the identity the step's run_as declares. The executor's
+// capture leg runs as the venue's connecting user and never escalates (callers add sudo), so the
+// verb does it: an empty run_as or `${USER}` (the image user, which is the connecting user) runs
+// the command as is; `root`/`0` runs it through `sudo -n` unless the session already is uid 0; any
+// other user runs it through `sudo -n -u <user>` unless the session already is that user. A venue
+// that cannot escalate fails the step loudly instead of running it unprivileged.
+func asRunAs(cmd, runAs string) string {
+	runAs = strings.TrimSpace(runAs)
+	q := shellquote.ShellQuote(cmd)
+	switch runAs {
+	case "", "${USER}":
+		return cmd
+	case "root", "0":
+		return `if [ "$(id -u)" = 0 ]; then sh -c ` + q + `; else sudo -n sh -c ` + q + `; fi`
+	default:
+		u := shellquote.ShellQuote(runAs)
+		return `if [ "$(id -un)" = ` + u + ` ]; then sh -c ` + q + `; else sudo -n -u ` + u + ` sh -c ` + q + `; fi`
+	}
 }
 
 // wrapContainerCommand is the shared kit helper (FU-11 — formerly duplicated in core + plugins).

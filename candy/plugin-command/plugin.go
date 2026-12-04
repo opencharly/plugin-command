@@ -22,6 +22,7 @@ import (
 	"github.com/opencharly/plugin-command/candy/plugin-command/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/kit"
+	"github.com/opencharly/spec/proc"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/shellquote"
 	"github.com/opencharly/spec/spec"
@@ -138,8 +139,12 @@ func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, op *spec.Op) kit.R
 		if cc.Mode() == kit.ModeBox {
 			return kit.Skip("host-side command not meaningful under charly check box")
 		}
+		// The host command runs under the D-PROTO-8 stop sequence (proc.Bind): at the step's
+		// deadline its process group is asked to stop, gets the grace, and is ended, and the
+		// output drain is bounded by the same grace, so a descendant that still holds the
+		// output pipes cannot keep the step past its deadline plus its grace.
 		c := exec.CommandContext(ctx, "sh", "-c", cmd)
-		stdout, stderr, exitCode, err = captureCmd(c)
+		stdout, stderr, exitCode, err = captureCmd(c, proc.Bind(c, proc.CallGrace).Run)
 	}
 	elapsed := time.Since(started)
 	if err != nil {
@@ -273,12 +278,13 @@ func asRunAs(cmd, runAs string) string {
 // wrapContainerCommand is the shared kit helper (FU-11 — formerly duplicated in core + plugins).
 var wrapContainerCommand = kit.WrapContainerCommand
 
-// captureCmd runs a host *exec.Cmd, capturing stdout/stderr/exit (mirrors runCaptureCmd).
-func captureCmd(cmd *exec.Cmd) (string, string, int, error) {
+// captureCmd runs a host *exec.Cmd through run (its bound stop sequence), capturing
+// stdout/stderr/exit.
+func captureCmd(cmd *exec.Cmd, run func() error) (string, string, int, error) {
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err := cmd.Run()
+	err := run()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {

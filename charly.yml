@@ -7,7 +7,84 @@
 #
 # Declaring discover: is the whole fix: the candy is scanned, the CUE schema gate
 # applies, and the STOCK `charly box validate` step starts working with no workflow
-# change. This file declares no entities of its own - it only tells charly where to look.
+# change. The `import:` and the `local:` entities below are this repo's in-repo R10 witness
+# for opencharly/plugin-command#19.
+import:
+    - runasfix: ./testdata/runas-root-stop-fixture
+
 discover:
     - path: candy
       recursive: true
+
+# The in-repo R10 witness for opencharly/plugin-command#19. A `run_as: root` command step runs
+# through `sudo -n`, and the stop sequence signals the step's process group as the connecting
+# user, which cannot reach the root processes. The fixture bed `runasfix.runas-root-bed` runs
+# such a step: it starts a marker-named background `sleep 600.913` and outlives the step's
+# never-hang ceiling (about two minutes).
+# This bed first asserts no root process carrying the marker exists (a leftover from an earlier
+# run would mask the result), then runs that fixture, asserts it came back within the timeout
+# plus the grace, and finally asserts no root process carrying the marker is left. Before the fix the step returned only
+# after the full grace, and the root `sleep 600.913` kept running; after the fix the relay shell
+# (proc.SudoScriptLine) ends the script's group from inside. It needs passwordless `sudo -n` on
+# the bed host. A leaked marker expires on its own after ten minutes; the first step refuses
+# to start while one is alive.
+check-runas-root-stop-app:
+    local:
+        description: bare kind:local template for the run_as root stop witness bed
+        candy: []
+
+check-runas-root-stop:
+    local:
+        from: check-runas-root-stop-app
+        host: local
+        disposable: true
+        description: >-
+            R10 witness for opencharly/plugin-command#19: a disposable kind:local bed that runs the
+            fixture bed `runasfix.runas-root-bed`, whose run_as root step outlives its never-hang ceiling,
+            then asserts the run returned within that ceiling plus the stop grace and that no root
+            process the step started survives it.
+        plan:
+            - check: no root process carrying the step's marker exists before the fixture runs
+              id: runas-root-clean-start
+              exit_status: 0
+              stdout:
+                - contains: RUNAS-ROOT-CLEAN-START
+              context: [runtime]
+              command:
+                  in_container: false
+                  command: |
+                      if pgrep -u root -x -f 'sleep 600.913' >/dev/null; then
+                          echo "a root 'sleep 600.913' from an earlier run is still alive; wait for it to expire"
+                          exit 1
+                      fi
+                      echo RUNAS-ROOT-CLEAN-START
+            - check: the overrunning run_as root step returns within its ceiling plus the grace
+              id: runas-root-step-returns
+              timeout: 5m
+              exit_status: 0
+              stdout:
+                - contains: RUNAS-ROOT-RETURNED
+              context: [runtime]
+              command:
+                  in_container: false
+                  command: |
+                      set -u
+                      start=$(date +%s)
+                      ${CHARLY_BIN} check live runasfix.runas-root-bed >/dev/null 2>&1
+                      took=$(( $(date +%s) - start ))
+                      echo "check live runasfix.runas-root-bed returned after ${took}s"
+                      [ "$took" -le 180 ] && echo RUNAS-ROOT-RETURNED
+            - check: no root process the overrunning step started survives it
+              id: runas-root-no-survivor
+              exit_status: 0
+              stdout:
+                - contains: RUNAS-ROOT-NO-SURVIVOR
+              context: [runtime]
+              command:
+                  in_container: false
+                  command: |
+                      if pgrep -u root -x -f 'sleep 600.913' >/dev/null; then
+                          echo "a root 'sleep 600.913' outlived its run_as root step"
+                          exit 1
+                      fi
+                      echo RUNAS-ROOT-NO-SURVIVOR

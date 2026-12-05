@@ -260,7 +260,9 @@ func envExports(env map[string]string) string {
 // verb does it: an empty run_as or `${USER}` (the image user, which is the connecting user) runs
 // the command as is; `root`/`0` runs it through `sudo -n` unless the session already is uid 0; any
 // other user runs it through `sudo -n -u <user>` unless the session already is that user. A venue
-// that cannot escalate fails the step loudly instead of running it unprivileged.
+// that cannot escalate fails the step loudly instead of running it unprivileged. The sudo leg is
+// built with proc.SudoScriptLine: the stop sequence's group signals cannot reach a process of
+// another identity, so the script's own group ends from inside when sudo relays the SIGTERM.
 func asRunAs(cmd, runAs string) string {
 	runAs = strings.TrimSpace(runAs)
 	q := shellquote.ShellQuote(cmd)
@@ -268,10 +270,10 @@ func asRunAs(cmd, runAs string) string {
 	case "", "${USER}":
 		return cmd
 	case "root", "0":
-		return `if [ "$(id -u)" = 0 ]; then sh -c ` + q + `; else sudo -n sh -c ` + q + `; fi`
+		return `if [ "$(id -u)" = 0 ]; then sh -c ` + q + `; else ` + proc.SudoScriptLine([]string{"sudo", "-n"}, "sh", cmd) + `; fi`
 	default:
 		u := shellquote.ShellQuote(runAs)
-		return `if [ "$(id -un)" = ` + u + ` ]; then sh -c ` + q + `; else sudo -n -u ` + u + ` sh -c ` + q + `; fi`
+		return `if [ "$(id -un)" = ` + u + ` ]; then sh -c ` + q + `; else ` + proc.SudoScriptLine([]string{"sudo", "-n", "-u", runAs}, "sh", cmd) + `; fi`
 	}
 }
 

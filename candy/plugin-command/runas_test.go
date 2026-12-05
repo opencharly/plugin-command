@@ -8,13 +8,16 @@ import (
 	"testing"
 
 	"github.com/opencharly/sdk/kit"
+	"github.com/opencharly/spec/proc"
 	"github.com/opencharly/spec/spec"
 )
 
 // TestCommandVerb_RunAsReachesTheVenueScript proves the step's run_as decides the identity the
-// in-venue script runs as: root and a named user go through sudo -n (unless the session already
-// is that identity), and an unset run_as or the image user leaves the command untouched.
+// in-venue script runs as: root and a named user go through sudo -n as a proc.SudoScriptLine
+// (unless the session already is that identity), and an unset run_as or the image user leaves the
+// command untouched.
 func TestCommandVerb_RunAsReachesTheVenueScript(t *testing.T) {
+	rootLine := proc.SudoScriptLine([]string{"sudo", "-n"}, "sh", "echo hi")
 	cases := []struct {
 		runAs string
 		want  []string
@@ -22,9 +25,9 @@ func TestCommandVerb_RunAsReachesTheVenueScript(t *testing.T) {
 	}{
 		{runAs: "", want: []string{"echo hi"}, deny: "sudo"},
 		{runAs: "${USER}", want: []string{"echo hi"}, deny: "sudo"},
-		{runAs: "root", want: []string{`if [ "$(id -u)" = 0 ]; then sh -c 'echo hi'; else sudo -n sh -c 'echo hi'; fi`}},
-		{runAs: "0", want: []string{`sudo -n sh -c 'echo hi'`}},
-		{runAs: "postgres", want: []string{`if [ "$(id -un)" = 'postgres' ]; then sh -c 'echo hi'; else sudo -n -u 'postgres' sh -c 'echo hi'; fi`}},
+		{runAs: "root", want: []string{`if [ "$(id -u)" = 0 ]; then sh -c 'echo hi'; else ` + rootLine + `; fi`}},
+		{runAs: "0", want: []string{rootLine}},
+		{runAs: "postgres", want: []string{`if [ "$(id -un)" = 'postgres' ]; then sh -c 'echo hi'; else ` + proc.SudoScriptLine([]string{"sudo", "-n", "-u", "postgres"}, "sh", "echo hi") + `; fi`}},
 	}
 	for _, tc := range cases {
 		t.Run("run_as="+tc.runAs, func(t *testing.T) {

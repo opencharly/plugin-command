@@ -1,0 +1,27 @@
+# Fixture project for this repo's run_as root stop bed, `check-runas-root-stop`.
+#
+# The repo-root charly.yml imports this project as the namespace `runasfix`. Its one
+# `kind: local` bed holds a `command:` step that runs as root and outlives the step's
+# never-hang ceiling (about two minutes; a step's `timeout:` only raises it), so the stop
+# sequence has to end a script that sudo runs as root. The root bed
+# `check-runas-root-stop` drives it with `charly check live` and then looks for survivors.
+runasfix-app:
+  local:
+    description: bare kind:local template for the run_as root stop fixture
+    candy: []
+
+runas-root-bed:
+  local:
+    from: runasfix-app
+    host: local
+    disposable: true
+    description: >-
+      Fixture `kind: local` bed whose one step runs as root through sudo, starts a
+      marker-named background sleep, and outlives the step's never-hang ceiling. Its own
+      verdict is a failure by design; the root bed asserts how it ends.
+    plan:
+      - check: a run_as root step that outlives its never-hang ceiling
+        id: runas-root-overrun
+        run_as: root
+        context: [runtime]
+        command: "sleep 600.913 & echo started; sleep 600.917"

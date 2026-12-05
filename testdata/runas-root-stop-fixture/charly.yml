@@ -1,4 +1,4 @@
-# Fixture project for the in-repo R10 bed of opencharly/plugin-command#19.
+# Fixture project for this repo's run_as root stop bed, `check-runas-root-stop`.
 #
 # The repo-root charly.yml imports this project as the namespace `runasfix`. Its one
 # `kind: local` bed holds a `command:` step that runs as root and outlives the step's

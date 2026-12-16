@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/opencharly/sdk/kit"
-	"github.com/opencharly/spec/spec"
 )
 
 // processesRunning reports whether any process's command line equals cmdline.
@@ -40,13 +39,13 @@ func TestCommandVerb_HostCommandEndsAtItsDeadlineDespiteAnOrphanHoldingThePipe(t
 	defer cancel()
 	start := time.Now()
 	res := verb{}.RunVerb(ctx, &fakeCC{mode: kit.ModeLive},
-		&spec.Op{PluginInput: map[string]any{"command": "sleep 41 & echo started; sleep 30", "from_host": true}})
+		commandStep(map[string]any{"command": "sleep 41 & echo started; sleep 30", "from_host": true}))
 	took := time.Since(start)
 	if took > 8*time.Second {
 		t.Fatalf("RunVerb returned %s after a 2s deadline; the orphan kept the step open", took)
 	}
-	if res.Status != kit.StatusFail || !strings.Contains(res.Message, "never-hang ceiling") {
-		t.Fatalf("result = %v %q, want the ceiling-kill failure", res.Status, res.Message)
+	if res.ExitStatus == 0 || !strings.Contains(res.Stderr, "never-hang ceiling") {
+		t.Fatalf("observation = exit %d stderr %q, want the ceiling-kill failure", res.ExitStatus, res.Stderr)
 	}
 	if processesRunning(t, "sleep 41") {
 		t.Fatal("the backgrounded descendant survived the step's deadline")

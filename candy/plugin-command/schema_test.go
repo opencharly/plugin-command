@@ -57,15 +57,15 @@ func validateCommandInput(t *testing.T, def cue.Value, inputJSON string) error {
 	return def.Unify(in).Validate(cue.Concrete(true))
 }
 
-// TestCommandInputSchema_AcceptsSkipExit proves the shipped schema carries the
-// skip_exit field the verb reads. Without the schema change the unify fails with
-// "field not allowed", so this test can fail.
-func TestCommandInputSchema_AcceptsSkipExit(t *testing.T) {
+// TestCommandInputSchema_AcceptsTheVerbInput proves the shipped schema carries the
+// command-exclusive fields the verb reads.
+func TestCommandInputSchema_AcceptsTheVerbInput(t *testing.T) {
 	def := commandInputDef(t)
 	for _, input := range []string{
-		`{"command":"true","skip_exit":3}`,
-		`{"command":"scripts/check-foo.mjs","skip_exit":3,"from_host":true}`,
 		`{"command":"true"}`,
+		`{"command":"echo x","in_container":false}`,
+		`{"command":"scripts/check-foo.mjs","from_host":true}`,
+		`{"command":"sleep 0.2","from_host":true,"background":true}`,
 	} {
 		if err := validateCommandInput(t, def, input); err != nil {
 			t.Errorf("schema rejected valid input %s: %v", input, err)
@@ -73,31 +73,46 @@ func TestCommandInputSchema_AcceptsSkipExit(t *testing.T) {
 	}
 }
 
-// TestCommandInputSchema_RejectsUnknownField is the NEGATIVE CONTROL for the
-// acceptance test: the def is closed, so a typo'd field is refused. If this test
-// ever passes with a typo'd field, the acceptance test above is a tautology and
-// proves nothing.
+// TestCommandInputSchema_RejectsStepLevelFields proves the step-level fields the runner
+// judges (exit_status, stdout, stderr, expect_non_zero, skip_exit) are not accepted in the
+// verb's input: they are the step's own fields (D-ROLE-5), so a copy under the verb key
+// would be silently ignored. The def is closed, and this is the negative control for that.
+func TestCommandInputSchema_RejectsStepLevelFields(t *testing.T) {
+	def := commandInputDef(t)
+	for _, input := range []string{
+		`{"command":"true","skip_exit":3}`,
+		`{"command":"true","expect_non_zero":true}`,
+		`{"command":"true","exit_status":1}`,
+		`{"command":"true","stdout":{"contains":"x"}}`,
+	} {
+		if err := validateCommandInput(t, def, input); err == nil {
+			t.Errorf("schema accepted the step-level field in verb input %s", input)
+		}
+	}
+}
+
+// TestCommandInputSchema_RejectsUnknownField is the NEGATIVE CONTROL for the acceptance
+// test: the def is closed, so a typo'd field is refused.
 func TestCommandInputSchema_RejectsUnknownField(t *testing.T) {
 	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"command":"true","skip_exi":3}`); err == nil {
-		t.Error("schema accepted an unknown field (skip_exi) — the def is not closed, so the acceptance test proves nothing")
+	if err := validateCommandInput(t, def, `{"command":"true","from_hots":true}`); err == nil {
+		t.Error("schema accepted an unknown field (from_hots) — the def is not closed")
 	}
 }
 
-// TestCommandInputSchema_RejectsWrongType proves the field is typed as the org's
-// integer exit code, not a string that would decode into nothing.
+// TestCommandInputSchema_RejectsWrongType proves in_container is typed as a boolean, not a
+// string that would decode into nothing.
 func TestCommandInputSchema_RejectsWrongType(t *testing.T) {
 	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"command":"true","skip_exit":"3"}`); err == nil {
-		t.Error("schema accepted skip_exit as a string")
+	if err := validateCommandInput(t, def, `{"command":"true","in_container":"false"}`); err == nil {
+		t.Error("schema accepted in_container as a string")
 	}
 }
 
-// TestCommandInputSchema_RequiresCommand proves the plugin's own required field
-// still holds — the schema is not opened up by the new optional field.
+// TestCommandInputSchema_RequiresCommand proves the verb's required field holds.
 func TestCommandInputSchema_RequiresCommand(t *testing.T) {
 	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"skip_exit":3}`); err == nil {
+	if err := validateCommandInput(t, def, `{"from_host":true}`); err == nil {
 		t.Error("schema accepted an input with no command")
 	}
 }

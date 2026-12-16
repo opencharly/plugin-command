@@ -4,18 +4,19 @@ plugin-command:
             The `command` check verb relocated into a candy: run a shell command
             in-container (via the live check engine), host-side (os/exec under charly
             check live), or backgrounded (fire-and-forget, PID registered with the plan
-            for teardown), asserting exit/stdout/stderr. A HOST-COUPLED verb on the
-            sdk/kit contract (CheckVerbProvider + the AddBackground context
-            extension), so it is COMPILED-IN-ONLY. Its run: ACT is the dedicated
-            package-main install-task emitCmd branch, not a kit role. Matchers via sdk.MatchAll.
+            for teardown), reporting the exit status, stdout and stderr as its
+            observation; the runner judges the step's exit_status, stdout, stderr,
+            expect_non_zero and skip_exit (D-ROLE-5). A HOST-COUPLED verb on the sdk/kit
+            contract (CheckVerbProvider + the AddBackground context extension), so it is
+            COMPILED-IN. Its run: ACT is the dedicated package-main install-task emitCmd
+            branch, not a kit role.
         plugin:
             source: github.com/opencharly/plugin-command/candy/plugin-command
             providers:
                 - verb:command
-            primary:
-                command: command
         plan:
             - check: the command verb dispatches through the provider registry and runs a shell command asserting its exit status
               id: command-verb-dispatches
-              command: "true"
+              command:
+                command: "true"
               context: [runtime]

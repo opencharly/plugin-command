@@ -9,7 +9,6 @@ import (
 
 	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/proc"
-	"github.com/opencharly/spec/spec"
 )
 
 // TestCommandVerb_RunAsReachesTheVenueScript proves the step's run_as decides the identity the
@@ -33,12 +32,11 @@ func TestCommandVerb_RunAsReachesTheVenueScript(t *testing.T) {
 		t.Run("run_as="+tc.runAs, func(t *testing.T) {
 			rec := &recordingExec{}
 			cc := &fakeCC{mode: kit.ModeLive, exec: rec}
-			res := verb{}.RunVerb(context.Background(), cc, &spec.Op{
-				PluginInput: map[string]any{"command": "echo hi"},
-				RunAs:       tc.runAs,
-			})
-			if res.Status != kit.StatusPass {
-				t.Fatalf("want pass, got %v: %s", res.Status, res.Message)
+			step := commandStep(map[string]any{"command": "echo hi"})
+			step.RunAs = tc.runAs
+			res := verb{}.RunVerb(context.Background(), cc, step)
+			if res.ExitStatus != 0 {
+				t.Fatalf("want exit 0, got %d: %s", res.ExitStatus, res.Stderr)
 			}
 			for _, w := range tc.want {
 				if !strings.Contains(rec.script, w) {

@@ -47,9 +47,11 @@ Canonical files:
 - Edit the `plugin-command:` candy entity, the Go source, and
   `schema/command.cue` **together** — the schema is the single source for the
   verb's `params/` struct; regenerate `params/cue_types_gen.go` from it.
-- The verb is COMPILED-IN-ONLY: `RunVerb` needs the live kit check context, and
-  its `run:` ACT is the dedicated install-task emitCmd branch, not a kit role.
-  Keep the matchers on the shared base op (`sdk.MatchAll`), not in this schema.
+- The verb is COMPILED-IN: `RunVerb` needs the live kit check context, and its
+  `run:` ACT is the dedicated install-task emitCmd branch, not a kit role. It returns
+  the observation and the runner judges the step's exit_status, stdout, stderr,
+  expect_non_zero and skip_exit (D-ROLE-5); those fields are the step's own and do
+  not live in this schema.
 
 ## Landing
 

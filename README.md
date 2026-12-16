@@ -28,7 +28,9 @@ shared `exit_status` / `stdout` / `stderr` matchers ride the base step op.
 | `in_container` | run via `podman exec` (default `true`) or host-side `sh -c` (`false`) |
 | `from_host` | force host-side execution (equivalent to `in_container: false`) |
 | `background` | host-side fire-and-forget; plan teardown reaps the PID via SIGTERM |
-| `expect_non_zero` | assert the command FAILS (exit code != 0); mutually exclusive with `exit_status` |
+
+The step-level fields `exit_status`, `stdout`, `stderr`, `expect_non_zero` and `skip_exit`
+are the step's own: the runner applies them to the verb's observation (D-ROLE-5).
 
 ## How to use it
 
@@ -42,7 +44,8 @@ Then author the verb in a plan:
 
 ```yaml
 - check: the service answers on its port
-  command: curl -fsS http://127.0.0.1:8080/health
+  command:
+    command: curl -fsS http://127.0.0.1:8080/health
   stdout:
     - contains: ok
 ```
@@ -51,8 +54,7 @@ Then author the verb in a plan:
 
 - `candy/plugin-command/` — the plugin module: `plugin.go` (the provider +
   `NewCheckVerb()` / `NewMeta()`), `schema/command.cue` (the self-contained
-  `#CommandInput`), `params/cue_types_gen.go`, `plugin_test.go`,
-  `cmd/serve/main.go`.
+  `#CommandInput`), `params/cue_types_gen.go`, `plugin_test.go`.
 - `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 

@@ -24,4 +24,5 @@ runas-root-bed:
         id: runas-root-overrun
         run_as: root
         context: [runtime]
-        command: "sleep 600.913 & echo started; sleep 600.917"
+        command:
+          command: "sleep 600.913 & echo started; sleep 600.917"

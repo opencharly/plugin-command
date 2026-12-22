@@ -1,65 +1,20 @@
 # AGENTS.md — plugin-command
 
-Standalone plugin repo serving the `command:` check verb (`verb:command`,
-compiled-in, host-coupled). The plugin is a Go module at
-`candy/plugin-command/` (module path
-`github.com/opencharly/plugin-command/candy/plugin-command`); the root
-`charly.yml` only declares `discover: candy` so the repo is a project and its
-candy is scanned.
+The rulebook is [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md) of the
+umbrella, and the D-numbers are rows of its
+[`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md). This file adds what
+holds in this repository alone.
 
-Canonical files:
+- **The verb starts no process.** It asks core for `exec` (D-VENUE-5), because core knows the place
+  the check runs in. The plugin's own process has an empty environment, so a shell started there is
+  not found, and would be in the wrong place. **Done when:** `TestThePluginRunsACommandInTheVenue`
+  passes; it starts the plugin as core does and reads what the plugin asks for.
+- **`schema/command.cue` is the one source of the input,** and `params/cue_types_gen.go` is generated
+  from it. After a change, `TestTheGoTypeIsGeneratedFromTheSchema` fails and prints the new file:
+  write that text to `params/cue_types_gen.go` and run `gofmt -w` on it. **Done when:** the test
+  passes.
+- **The check's own fields stay out of the schema:** `id`, `on`, `run_as`, `timeout`, `exit_status`,
+  `stdout` and `stderr` are `spec`'s, the same for every verb (D-VERB-3).
 
-- `candy/plugin-command/charly.yml` — the `plugin-command:` candy entity
-  (`plugin:` block, `plan:` check).
-- `candy/plugin-command/plugin.go` — the verb provider
-  (`NewCheckVerb()` / `NewMeta()` / `RunVerb`).
-- `candy/plugin-command/schema/command.cue` — the self-contained
-  `#CommandInput` (single source for `params/cue_types_gen.go`).
-- `candy/plugin-command/params/cue_types_gen.go` — the generated typed input.
-- `candy/plugin-command/plugin_test.go` — the provider's Go tests.
-- `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
-- `README.md` — user overview only; never agent guidance.
-
-## Load these skills first (R0)
-
-- `/charly-check:check` — the declarative check-step surface and the verb
-  catalog the `command:` verb is authored through. This candy carries no
-  `skill:` entity of its own; the gap is tracked in
-  [opencharly/opencharly#291](https://github.com/opencharly/opencharly/issues/291).
-- `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the `verb` provider class, the per-plugin CUE-schema contract.
-- `/charly-internals:git-workflow` — before any git/PR action.
-
-## Build / validate / test
-
-- `go build ./...` in `candy/plugin-command/` — compile the plugin module.
-- `go test ./...` in `candy/plugin-command/` — the plugin's Go tests.
-- `charly box validate` at the repo root — the structural check (the candy +
-  `plugin:` block, CUE schema).
-- The merge gate is the **org-wide** `charly/pr-validator` (required check
-  `validate / validate`, defined in `opencharly/.github`); this repo has **no**
-  per-repo candy gate.
-- The R10 consumer is any candy/box plan that authors a `command:` step.
-
-## Modify this repo
-
-- Edit the `plugin-command:` candy entity, the Go source, and
-  `schema/command.cue` **together** — the schema is the single source for the
-  verb's `params/` struct; regenerate `params/cue_types_gen.go` from it.
-- The verb is COMPILED-IN: `RunVerb` needs the live kit check context, and its
-  `run:` ACT is the dedicated install-task emitCmd branch, not a kit role. It returns
-  the observation and the runner judges the step's exit_status, stdout, stderr,
-  expect_non_zero and skip_exit (D-ROLE-5); those fields are the step's own and do
-  not live in this schema.
-
-## Landing
-
-- PR-only. Every change lands through a pull request; the org-required
-  `charly/pr-validator` validates the diff and body and arms native auto-merge on
-  PASS. Direct pushes to `main` are blocked.
-- History is `git log`: one squash commit per PR, whose message is the PR title and
-  body, at its CalVer tag.
-- The authoritative rulebook is the umbrella `AGENTS.md` in
-  `opencharly/opencharly` and `charly/AGENTS.md` in the charly repo. Do not
-  restate its rules here.
+Before a push, run `go vet ./...`, `golangci-lint run ./...` and `go test ./...` in
+`candy/plugin-command/`, the Go module, and `charly box validate` in this repository's root.

@@ -14,8 +14,9 @@
 ## The verb starts no process
 
 *Enforces: C3 (D-VENUE-5).* **When:** you change how a command runs. **Do:** ask core for `exec`,
-because core knows the place the check runs in. The plugin's own process has an empty environment,
-and a shell started there runs in the wrong place, whatever its path. **Done when:**
+because core knows the place the check runs in. Built into charly or
+started as a process of its own (then with an empty environment), the plugin is not in that place, so
+a shell it started would be in the wrong one, whatever its path. **Done when:**
 `TestThePluginRunsACommandInTheVenue` passes; it starts the plugin as core does and reads what the
 plugin asks for. *Detail:* `/charly-internals:plugin`.
 
@@ -23,9 +24,9 @@ plugin asks for. *Detail:* `/charly-internals:plugin`.
 
 *Enforces: C4 (D-SCH-3).* **When:** you add, change or remove a field of the input; the next rule says
 which fields it may have. **Do:** in `candy/plugin-command/`, edit `schema/command.cue` and run
-`go test -run TestTheGoTypeIsGeneratedFromTheSchema .`. It fails and prints the new file, indented:
-write everything from `// Code generated` on to `params/cue_types_gen.go`, and run `gofmt -w` on it,
-which takes the indent away. **Done when:** the test passes. *Detail:* `/charly-internals:go`.
+`go test -run TestTheGoTypeIsGeneratedFromTheSchema . -update`, which writes
+`params/cue_types_gen.go`. **Done when:** the same test passes without `-update`. *Detail:*
+`/charly-internals:go`.
 
 ## The check's own fields stay out of the schema
 
@@ -37,8 +38,8 @@ test passes. *Detail:* `/charly-check:check`.
 
 ## The gate
 
-Before a push, run the Go commands in `candy/plugin-command/`, the Go module, and
-`charly box validate` in this repository's root.
+Before a push, run the commands of every class the change has: the Go ones in
+`candy/plugin-command/`, the Go module, and `charly box validate` in this repository's root.
 
 | Change class | Command |
 |---|---|

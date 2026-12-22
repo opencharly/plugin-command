@@ -2,6 +2,7 @@ package command
 
 import (
 	"bytes"
+	"flag"
 	"os"
 	"regexp"
 	"slices"
@@ -54,17 +55,25 @@ func TestTheSchemaTakesACommandAndNothingElse(t *testing.T) {
 	}
 }
 
+var update = flag.Bool("update", false, "write params/cue_types_gen.go from the schema")
+
 func TestTheGoTypeIsGeneratedFromTheSchema(t *testing.T) {
-	committed, err := os.ReadFile("params/cue_types_gen.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	const file = "params/cue_types_gen.go"
 	generated, err := schemaparams.Generate("schema", "params")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if *update {
+		if err := os.WriteFile(file, generated, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	committed, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(generated, committed) {
-		t.Errorf("params/cue_types_gen.go is stale; it must be:\n%s", generated)
+		t.Errorf("%s is not what the schema generates; run: go test -run %s . -update", file, t.Name())
 	}
 }
 

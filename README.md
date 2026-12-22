@@ -1,12 +1,17 @@
 # plugin-command
 
-The `command` check verb of [charly](https://github.com/opencharly/charly): it runs a shell command
-and reports its exit status, stdout and stderr. charly compares them with what the check expects.
+The `command` check verb: runs a shell command where the check runs, as the check's `run_as`, and
+reports its exit status, stdout and stderr. The runner compares them with what the check expects.
+
+## What it provides
+
+- `verb:command` — takes one shell command. The check passes when the exit status is 0, or the
+  `exit_status` the check names, and stdout and stderr match what it expects of them. A command that
+  cannot run, or that still runs at the check's `timeout`, is an error, never a result.
 
 ## Use it
 
-The verb is built into charly, so a check in a candy or a deployment needs nothing but the
-command:
+The verb is built into charly, so a check in a candy or a deployment names only the command:
 
 ```yaml
 - check: the service answers on its port
@@ -14,17 +19,12 @@ command:
   stdout: {contains: ok}
 ```
 
-The command runs in the box or deployment that is checked, and passes when its exit status is 0. A
-command that cannot run, or that is still running at the check's `timeout`, is an error, never a
-result.
+Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-command/plugin-command/
 
-| To | Write on the check |
-|---|---|
-| run it as another user | `run_as: postgres` |
-| run it on the host | `on: {host: {}}` |
-| expect another exit status | `exit_status: 3` |
+## OpenCharly
 
-## Where things are
+**The hive coding tool for you and your agents.**
 
-`candy/plugin-command/` holds the Go module: `plugin.go` is the verb, `schema/command.cue` its input,
-and `params/` the Go type generated from it. [AGENTS.md](AGENTS.md) says how to work here.
+- Documentation: https://opencharly.ai
+- Development happens in the [opencharly/opencharly](https://github.com/opencharly/opencharly) umbrella: its README is the development setup, its `AGENTS.md` is the rulebook.
+- Issues: file them in this repository, through the org issue form.

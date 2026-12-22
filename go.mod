@@ -1,11 +1,11 @@
-module github.com/opencharly/plugin-command/candy/plugin-command
+module github.com/opencharly/plugin-command
 
 go 1.27.5
 
 require (
 	cuelang.org/go v0.18.0
-	github.com/opencharly/sdk v0.2026356.439
-	github.com/opencharly/spec v0.2026356.358
+	github.com/opencharly/sdk v0.2026356.1538
+	github.com/opencharly/spec v0.2026356.1458
 	google.golang.org/grpc v1.86.0
 )
 

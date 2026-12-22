@@ -2,7 +2,7 @@
 package main
 
 import (
-	command "github.com/opencharly/plugin-command/candy/plugin-command"
+	command "github.com/opencharly/plugin-command"
 	"github.com/opencharly/spec/transport"
 )
 

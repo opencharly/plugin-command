@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/opencharly/plugin-command/candy/plugin-command/params"
+	"github.com/opencharly/plugin-command/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/kit"
 	pb "github.com/opencharly/spec/proto"
@@ -21,7 +21,7 @@ import (
 )
 
 // module is the Go module that serves the plugin.
-const module = "github.com/opencharly/plugin-command/candy/plugin-command"
+const module = "github.com/opencharly/plugin-command"
 
 // NewMeta is the plugin's `describe` answer: its module and the method of its one key (D-PROTO-5).
 func NewMeta() *sdk.Meta {
@@ -61,7 +61,7 @@ func (verb) RunVerb(ctx context.Context, cc spec.CheckContext, step *spec.Step) 
 		return kit.Failf("command input: %v", err)
 	}
 	// An access core refuses and a deadline that passes are the check row's to answer, as errors.
-	stdout, stderr, exit, err := cc.Exec().RunCapture(ctx, spec.WrapContainerCommand(string(in.Command)))
+	stdout, stderr, exit, err := cc.Exec().RunCapture(ctx, string(in))
 	if err != nil {
 		return kit.Failf("%v", err)
 	}

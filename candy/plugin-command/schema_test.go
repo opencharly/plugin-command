@@ -21,7 +21,7 @@ func TestTheSchemaTakesACommandAndNothingElse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def := module.LookupPath(cue.ParsePath("#Command"))
+	def := module.LookupPath(cue.ParsePath("#CommandCheck"))
 	fields, err := def.Fields(cue.Optional(true))
 	if err != nil {
 		t.Fatal(err)

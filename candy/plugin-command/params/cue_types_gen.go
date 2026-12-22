@@ -6,8 +6,8 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #Command — the check's own keys for this verb.
-type Command struct {
+// #CommandCheck — the check's own keys for this verb.
+type CommandCheck struct {
 	Command spec.Text `yaml:"command,omitempty" json:"command"`
 
 	Phase string `yaml:"phase,omitempty" json:"phase"`

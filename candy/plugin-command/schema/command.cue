@@ -8,5 +8,5 @@ package schema
 
 import "github.com/opencharly/spec/schema"
 
-// #Command — the check's own keys for this verb.
-#Command: {command!: schema.#Text, schema.#ArtifactPhase...}
+// #CommandCheck — the check's own keys for this verb.
+#CommandCheck: {command!: schema.#Text, schema.#ArtifactPhase...}

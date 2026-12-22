@@ -52,7 +52,7 @@ func (verb) Reserved() string { return "command" }
 
 // RunVerb asks core to run the command in the check's venue as the check's `run_as` (D-VENUE-5).
 func (verb) RunVerb(ctx context.Context, cc spec.CheckContext, step *spec.Step) spec.CheckOutput {
-	var in params.Command
+	var in params.CommandCheck
 	raw, err := json.Marshal(step.Input)
 	if err == nil {
 		err = json.Unmarshal(raw, &in)

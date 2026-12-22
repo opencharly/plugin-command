@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"regexp"
+	"slices"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -20,6 +21,18 @@ func TestTheSchemaTakesACommandAndNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	def := module.LookupPath(cue.ParsePath("#Command"))
+	fields, err := def.Fields(cue.Optional(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for fields.Next() {
+		names = append(names, fields.Selector().Unquoted())
+	}
+	slices.Sort(names)
+	if want := []string{"command", "phase"}; !slices.Equal(names, want) {
+		t.Errorf("the input has the fields %q, want %q: the check's own fields are spec's (D-VERB-3)", names, want)
+	}
 	for input, valid := range map[string]bool{
 		`{"command":"true"}`:                           true,
 		`{"command":"true","phase":"ready"}`:           true,

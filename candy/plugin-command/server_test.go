@@ -93,8 +93,13 @@ func TestThePluginRunsACommandInTheVenue(t *testing.T) {
 	if failed != "" || seen.ExitStatus != 3 || seen.Stdout != "out\n" || seen.Stderr != "err\n" {
 		t.Errorf("observed %+v, error %s; want exit 3, out and err", seen, failed)
 	}
-	if in := <-h.asked; in.Run_as != "postgres" || in.Identity != "" {
-		t.Errorf("the verb asked core for user %q in %q, want postgres in the check's own venue", in.Run_as, in.Identity)
+	select {
+	case in := <-h.asked:
+		if in.Run_as != "postgres" || in.Identity != "" {
+			t.Errorf("the verb asked core for user %q in %q, want postgres in the check's own venue", in.Run_as, in.Identity)
+		}
+	default:
+		t.Error("the verb answered without asking core to run the command")
 	}
 
 	// A command that reads its input does not swallow the lines after it.

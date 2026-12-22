@@ -6,4 +6,4 @@ import (
 	"github.com/opencharly/spec/transport"
 )
 
-func main() { transport.Main(command.NewServer(), command.CLIMain) }
+func main() { transport.Serve(command.NewServer()) }

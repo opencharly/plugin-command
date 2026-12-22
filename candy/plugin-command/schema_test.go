@@ -1,118 +1,96 @@
 package command
 
 import (
+	"bytes"
+	"flag"
+	"os"
+	"regexp"
+	"slices"
 	"testing"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
+
+	"github.com/opencharly/spec/schemacompose"
+	"github.com/opencharly/spec/schemaparams"
 )
 
-// The plugin's OWN schema, validated against the input the verb actually decodes.
-//
-// The runtime gate for a plugin_input lives in charly core
-// (validateAuthoredPluginInput: unify the authored JSON with the served def, then
-// Validate(cue.Concrete(true))), and it runs at DISPATCH — a step's plugin_input is
-// only checked when the verb is invoked, never by `charly box validate` on the
-// manifest. That leaves a hole on THIS side of the boundary: the schema a plugin
-// ships and the plugin_input shape the plugin decodes can drift apart, and the
-// drift is only discovered when a step runs.
-//
-// #CommandInput is SELF-CONTAINED (every field is a bare primitive referencing no
-// base def — the schema header states this), so it compiles standalone and can be
-// validated here against the plugin's own embedded source, with no base and no
-// charly binary. The def is a CUE DEFINITION, so it is closed: an unknown field is
-// rejected — which is what makes the "accepts skip_exit" case a real assertion
-// rather than a tautology.
-
-// commandInputDef compiles the plugin's embedded schema and returns its
-// #CommandInput definition, the exact def the runtime gate unifies authored
-// plugin_input against.
-func commandInputDef(t *testing.T) cue.Value {
-	t.Helper()
-	src, err := schemaFS.ReadFile("schema/command.cue")
+func TestTheSchemaTakesACommandAndNothingElse(t *testing.T) {
+	ctx := cuecontext.New()
+	module, err := schemacompose.ServedSchema(ctx, os.DirFS("."), "schema")
 	if err != nil {
-		t.Fatalf("read embedded schema: %v", err)
+		t.Fatal(err)
 	}
-	ctx := cuecontext.New()
-	v := ctx.CompileBytes(src, cue.Filename("schema/command.cue"))
-	if v.Err() != nil {
-		t.Fatalf("compile schema: %v", v.Err())
+	def := module.LookupPath(cue.ParsePath("#Command"))
+	fields, err := def.Fields(cue.Optional(true))
+	if err != nil {
+		t.Fatal(err)
 	}
-	def := v.LookupPath(cue.ParsePath("#CommandInput"))
-	if def.Err() != nil {
-		t.Fatalf("lookup #CommandInput: %v", def.Err())
+	var names []string
+	for fields.Next() {
+		names = append(names, fields.Selector().Unquoted())
 	}
-	return def
-}
-
-// validateCommandInput mirrors charly core's validateAuthoredPluginInput: unify
-// the authored JSON with the def, then validate requiring concreteness.
-func validateCommandInput(t *testing.T, def cue.Value, inputJSON string) error {
-	t.Helper()
-	ctx := cuecontext.New()
-	in := ctx.CompileString(inputJSON)
-	if in.Err() != nil {
-		t.Fatalf("compile input: %v", in.Err())
+	slices.Sort(names)
+	if want := []string{"command", "phase"}; !slices.Equal(names, want) {
+		t.Errorf("the input has the fields %q, want %q: the check's own fields are spec's (D-VERB-3)", names, want)
 	}
-	return def.Unify(in).Validate(cue.Concrete(true))
-}
-
-// TestCommandInputSchema_AcceptsTheVerbInput proves the shipped schema carries the
-// command-exclusive fields the verb reads.
-func TestCommandInputSchema_AcceptsTheVerbInput(t *testing.T) {
-	def := commandInputDef(t)
-	for _, input := range []string{
-		`{"command":"true"}`,
-		`{"command":"echo x","in_container":false}`,
-		`{"command":"scripts/check-foo.mjs","from_host":true}`,
-		`{"command":"sleep 0.2","from_host":true,"background":true}`,
+	for input, valid := range map[string]bool{
+		`{"command":"true"}`:                           true,
+		`{"command":"true","phase":"ready"}`:           true,
+		`{}`:                                           false,
+		`{"command":""}`:                               false,
+		`{"command":["true"]}`:                         false,
+		`{"command":{"command":"true"}}`:               false,
+		`{"command":"true","phase":"later"}`:           false,
+		`{"command":"true","in_container":false}`:      false,
+		`{"command":"true","from_host":true}`:          false,
+		`{"command":"true","background":true}`:         false,
+		`{"command":"true","exit_status":1}`:           false,
+		`{"command":"true","stdout":{"contains":"x"}}`: false,
 	} {
-		if err := validateCommandInput(t, def, input); err != nil {
-			t.Errorf("schema rejected valid input %s: %v", input, err)
+		err := def.Unify(ctx.CompileString(input)).Validate(cue.Concrete(true))
+		if (err == nil) != valid {
+			t.Errorf("%s: %v, want valid=%v", input, err, valid)
 		}
 	}
 }
 
-// TestCommandInputSchema_RejectsStepLevelFields proves the step-level fields the runner
-// judges (exit_status, stdout, stderr, expect_non_zero, skip_exit) are not accepted in the
-// verb's input: they are the step's own fields (D-ROLE-5), so a copy under the verb key
-// would be silently ignored. The def is closed, and this is the negative control for that.
-func TestCommandInputSchema_RejectsStepLevelFields(t *testing.T) {
-	def := commandInputDef(t)
-	for _, input := range []string{
-		`{"command":"true","skip_exit":3}`,
-		`{"command":"true","expect_non_zero":true}`,
-		`{"command":"true","exit_status":1}`,
-		`{"command":"true","stdout":{"contains":"x"}}`,
-	} {
-		if err := validateCommandInput(t, def, input); err == nil {
-			t.Errorf("schema accepted the step-level field in verb input %s", input)
+var update = flag.Bool("update", false, "write params/cue_types_gen.go from the schema")
+
+func TestTheGoTypeIsGeneratedFromTheSchema(t *testing.T) {
+	const file = "params/cue_types_gen.go"
+	generated, err := schemaparams.Generate("schema", "params")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *update {
+		if err := os.WriteFile(file, generated, 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
-}
-
-// TestCommandInputSchema_RejectsUnknownField is the NEGATIVE CONTROL for the acceptance
-// test: the def is closed, so a typo'd field is refused.
-func TestCommandInputSchema_RejectsUnknownField(t *testing.T) {
-	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"command":"true","from_hots":true}`); err == nil {
-		t.Error("schema accepted an unknown field (from_hots) — the def is not closed")
+	committed, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(generated, committed) {
+		t.Errorf("%s is not what the schema generates; run: go test -run %s . -update", file, t.Name())
 	}
 }
 
-// TestCommandInputSchema_RejectsWrongType proves in_container is typed as a boolean, not a
-// string that would decode into nothing.
-func TestCommandInputSchema_RejectsWrongType(t *testing.T) {
-	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"command":"true","in_container":"false"}`); err == nil {
-		t.Error("schema accepted in_container as a string")
+// The module file has to name a version of spec, and nothing reads it (D-SCH-8), so it could only
+// mislead if it differed from the one go.mod links.
+func TestTheSchemaModuleNamesTheLinkedSpec(t *testing.T) {
+	gomod, err := os.ReadFile("go.mod")
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-// TestCommandInputSchema_RequiresCommand proves the verb's required field holds.
-func TestCommandInputSchema_RequiresCommand(t *testing.T) {
-	def := commandInputDef(t)
-	if err := validateCommandInput(t, def, `{"from_host":true}`); err == nil {
-		t.Error("schema accepted an input with no command")
+	cuemod, err := os.ReadFile("cue.mod/module.cue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked := regexp.MustCompile(`github\.com/opencharly/spec (v\S+)`).FindSubmatch(gomod)
+	named := regexp.MustCompile(`"github\.com/opencharly/spec@v0": v: "(v[^"]+)"`).FindSubmatch(cuemod)
+	if linked == nil || named == nil || !bytes.Equal(linked[1], named[1]) {
+		t.Errorf("go.mod links spec %q and cue.mod/module.cue names %q", linked, named)
 	}
 }

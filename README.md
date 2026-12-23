@@ -22,7 +22,14 @@ The verb is built into charly, so a check in a candy or a deployment names only 
 - check: there is no user guest
   command: id -u guest
   exit_status: 1
+  run_as: root
 ```
+
+- `run_as` is the user the command runs as. Without it, that is the user the box or the machine is set up
+  for.
+- `stdout` and `stderr` take a text, or a comparison such as `contains`, `equals` or `matches`.
+- `charly box validate`, in the root of the project, finds a check that is written wrongly without running
+  it. It refuses, for example, `command: {run: id}`: the command is a text.
 
 Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-command/plugin-command/
 

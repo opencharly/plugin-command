@@ -2,8 +2,8 @@
 package main
 
 import (
-	command "github.com/opencharly/plugin-command/candy/plugin-command"
+	command "github.com/opencharly/plugin-command"
 	"github.com/opencharly/spec/transport"
 )
 
-func main() { transport.Main(command.NewServer(), command.CLIMain) }
+func main() { transport.Serve(command.NewServer()) }

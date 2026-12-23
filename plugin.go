@@ -1,6 +1,5 @@
 // Package command is the `command` check verb: it runs a shell command where the check runs and
-// reports its exit status, stdout and stderr. The runner compares them with what the check expects
-// (D-ROLE-5).
+// reports its exit status, stdout and stderr. Core compares them with what the check expects (D-ROLE-5).
 //
 // One server serves it in both places a plugin runs: core calls NewServer in its own process for
 // the copy its binary carries, and cmd/serve starts the same server as a process of its own

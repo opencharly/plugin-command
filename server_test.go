@@ -22,6 +22,11 @@ func TestThePluginRunsACommandInTheVenue(t *testing.T) {
 	if len(asked) != 1 || asked[0].Run_as != "postgres" || asked[0].Identity != "" || string(asked[0].Command[2]) != command {
 		t.Errorf("the venue was asked for %+v, want the text of the check once, as postgres in the check's own venue", asked)
 	}
+
+	// A command that reads its input does not swallow the lines after it.
+	if seen, failed := plugintest.Check(t.Context(), t, plugin, "command", "cat\necho after", nil); failed != "" || seen.Stdout != "after\n" {
+		t.Errorf("observed %+v, error %q; want after", seen, failed)
+	}
 }
 
 func TestThePluginAnswersAnErrorWhenNothingRan(t *testing.T) {

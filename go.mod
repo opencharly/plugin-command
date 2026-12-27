@@ -3,8 +3,8 @@ module github.com/opencharly/plugin-command
 go 1.27.5
 
 require (
-	github.com/opencharly/sdk v0.2026357.242
-	github.com/opencharly/spec v0.2026357.359
+	github.com/opencharly/sdk v0.2026361.214
+	github.com/opencharly/spec v0.2026360.1737
 )
 
 require (

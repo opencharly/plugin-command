@@ -8,6 +8,7 @@ package command
 
 import (
 	"context"
+	"embed"
 
 	"github.com/opencharly/plugin-command/params"
 	"github.com/opencharly/sdk"
@@ -15,9 +16,12 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
+//go:embed cue.mod schema
+var module embed.FS
+
 // NewServer is the plugin's method-table server.
 func NewServer() pb.CharlyServer {
-	return sdk.NewVerbServer("github.com/opencharly/plugin-command", "command", observe)
+	return sdk.NewVerbServer("github.com/opencharly/plugin-command", module, "schema", "command", observe)
 }
 
 // observe asks core to run the command in the check's venue as the check's `run_as` (D-VENUE-5).

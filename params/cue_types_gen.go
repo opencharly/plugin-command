@@ -8,3 +8,7 @@ import (
 
 // #CommandCheck — what a check writes under `command`: the shell command.
 type CommandCheck spec.Text
+
+// #CommandAccess — the accesses of its venue the verb needs (D-VENUE-2, D-SCH-10): the venue's shell, in
+// which the command runs.
+type CommandAccess []any /* CUE closed list */

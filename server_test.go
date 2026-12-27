@@ -30,9 +30,17 @@ func TestThePluginRunsACommandInTheVenue(t *testing.T) {
 }
 
 func TestThePluginAnswersAnErrorWhenNothingRan(t *testing.T) {
-	plugin := plugintest.Start(t, "./cmd/serve", plugintest.NewVenue(""))
+	venue := plugintest.NewVenue("")
+	plugin := plugintest.Start(t, "./cmd/serve", venue)
 	if seen, failed := plugintest.Check(t.Context(), t, plugin, "other", "true", nil); !strings.HasPrefix(failed, "invalid: ") {
 		t.Errorf("a call for another verb was served: %+v, error %q", seen, failed)
+	}
+	// An empty command is not a text the schema takes, so nothing runs in the venue.
+	if seen, failed := plugintest.Check(t.Context(), t, plugin, "command", "", nil); !strings.HasPrefix(failed, "invalid: ") || !strings.Contains(failed, "#CommandCheck") || seen.ExitStatus != 0 && seen.Stdout != "" {
+		t.Errorf("an empty command: observed %+v, error %q; want invalid naming #CommandCheck", seen, failed)
+	}
+	if asked := venue.Asked(); len(asked) != 0 {
+		t.Errorf("the venue was asked for %+v on an empty command", asked)
 	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)

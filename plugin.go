@@ -1,9 +1,8 @@
 // Package command is the `command` check verb: it runs a shell command where the check runs and
-// reports its exit status, stdout and stderr. Core compares them with what the check expects (D-ROLE-5).
+// reports its exit status, stdout and stderr. Core compares them with what the check expects (D-COMMAND-1).
 //
 // One server serves it in both places a plugin runs: core calls NewServer in its own process for
-// the copy its binary carries, and cmd/serve starts the same server as a process of its own
-// (D-CORE-4, D-PROTO-3).
+// the copy its binary carries, and cmd/serve starts the same server as a process of its own.
 package command
 
 import (
@@ -24,7 +23,7 @@ func NewServer() pb.CharlyServer {
 	return sdk.NewVerbServer("github.com/opencharly/plugin-command", module, "schema", "command", observe)
 }
 
-// observe asks core to run the command in the check's venue as the check's `run_as` (D-VENUE-5).
+// observe asks core to run the command in the check's venue as the check's `run_as` (D-COMMAND-1).
 func observe(ctx context.Context, check *sdk.VerbCheck, in params.CommandCheck) (spec.CheckOutput, error) {
 	stdout, stderr, exit, err := check.Run(ctx, string(in))
 	return spec.CheckOutput{ExitStatus: exit, Stdout: stdout, Stderr: stderr}, err

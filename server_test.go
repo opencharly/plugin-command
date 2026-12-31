@@ -49,8 +49,10 @@ func TestThePluginAnswersAnErrorWhenNothingRan(t *testing.T) {
 		t.Errorf("past its deadline: observed %+v, error %q", seen, failed)
 	}
 
+	// plugintest.NewVenue answers a refusal as `invalid` with its text, as core does for a venue
+	// without the exec access (sdk plugintest.NewVenue, D-VENUE-5).
 	plugin = plugintest.Start(t, "./cmd/serve", plugintest.NewVenue("venue shell does not serve exec"))
-	if seen, failed := plugintest.Check(t.Context(), t, plugin, "command", "true", nil); !strings.HasPrefix(failed, "denied: ") {
+	if seen, failed := plugintest.Check(t.Context(), t, plugin, "command", "true", nil); !strings.HasPrefix(failed, "invalid: ") || !strings.Contains(failed, "venue shell does not serve exec") {
 		t.Errorf("without exec: observed %+v, error %q", seen, failed)
 	}
 }

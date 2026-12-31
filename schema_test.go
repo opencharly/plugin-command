@@ -19,7 +19,7 @@ func TestTheSchemaTakesACommandAndNothingElse(t *testing.T) {
 	}})
 }
 
-// The verb asks core for `exec` alone, and its schema says so (D-VENUE-2, D-SCH-10).
+// The verb asks core for `exec` alone, and its schema says so (D-COMMAND-1).
 func TestTheVerbNeedsExecAlone(t *testing.T) {
 	v, err := sdk.NewSchemaValidator(module, "schema")
 	if err != nil {
